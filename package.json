@@ -1,0 +1,10 @@
+{
+  "name": "Med Tweaks",
+  "author": "白丝小猫娘 <whitesocks_crs@outlook.com>",
+  "license": "MIT",
+  "version": "0.1.0",
+  "sptVersion": "~4.1.0",
+  "modGuid": "com.work.medtweaks",
+  "description": "纯服务端 MedTweaks：通过 config.jsonc 配置，在内存中调整注射器类模板的资源字段以提供 50 次使用，并按当前最大耐久与使用时间调整恢复类血包的 HpResourceRate。不修改磁盘数据库，不需要客户端插件。",
+  "url": "https://github.com/WS-CatGirl/SPT-MedTweaks"
+}

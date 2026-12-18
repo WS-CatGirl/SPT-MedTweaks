@@ -1,0 +1,62 @@
+// Med Tweaks 配置 / Configuration — SPT 4.1.6 / EFT 0.16.9.5
+// 启动时读取一次（PostLoad）；修改后请重启服务端并重新开局，让客户端重新拿到模板。
+// Read once at startup (PostLoad). Restart the server and start a new raid after editing.
+// 本文件支持 //、/* */ 注释与尾逗号；优先读 config.jsonc，不存在时回退 config.json。
+// Supports //, /* */ comments and trailing commas; config.jsonc wins, config.json is the fallback.
+{
+  // 总开关；false = 不修改任何模板，不写应用报告（如果存在旧 report.json，不会删除它）。
+  // Master switch; false = modify no template and write no apply report (an old report.json is not deleted).
+  "enabled": true,
+
+  // 注射器使用次数：只针对运行时 ItemSound == "med_stimulator" 的模板。
+  // 整数，有效范围 0~999，默认 50；0 = 不调整注射器。
+  // 通过设置当前模板的 MaxHpResource = injectorUses 并保持/设为 HpResourceRate = 0，
+  // 借用客户端的血包资源字段（MedKitComponent）实现消耗次数；不是原版 uses 字段。
+  // 如果注射器当前 MaxHpResource 或 HpResourceRate 已非 0，视为用户/其它模组定制过，默认跳过
+  // 并记录 customized-skipped（不会静默覆盖）；可用 excludedItemIds 进一步排除。
+  // 非法值回退 50 并警告；不修改 MedUseTime、Buff、Effects 等其它字段。
+  // Injector uses for runtime ItemSound == "med_stimulator" templates only.
+  // Integer, valid range 0-999, default 50; 0 = leave injectors alone.
+  // Sets MaxHpResource = injectorUses and keeps/sets HpResourceRate = 0 on the current template.
+  // This borrows the client's MedKitComponent resource fields; it is not a native uses field.
+  // If either field is already non-zero, the injector is treated as customized and skipped
+  // (customized-skipped), never silently overwritten. excludedItemIds also wins.
+  // Invalid values fall back to 50 with a warning; MedUseTime, Buffs, Effects, etc. are untouched.
+  "injectorUses": 50,
+
+  // 血包恢复系数：只对 ItemSound == "med_medkit"、属于 MedKit 基类（排除手术包/注射器盒）、
+  // 且当前 MaxHpResource > 0、HpResourceRate > 0 的恢复类血包生效。
+  // 数值，有效范围 0~1，默认 0.35；0 = 不调整血包；非法值回退 0.35 并警告。
+  // 公式：HpResourceRate = 该系数 × 当前 MaxHpResource × 当前 MedUseTime。
+  // hpResourceRate 是客户端“一个完整使用周期的总恢复量”，不是每秒量；除以 MedUseTime 后
+  // 平均每秒恢复约等于当前最大耐久的该系数比例。默认 0.35 = 平均每秒 35% 当前最大耐久。
+  // 这会让 Grizzly 等大耐久血包非常快。MaxHpResource 和 MedUseTime 读取运行时当前值，绝不写死。
+  // 若 MedUseTime 或其它输入无效，跳过并警告。HP rate 被公式重算；手动改过 HpResourceRate
+  // 的血包若想保留特调值，请加入 excludedItemIds。
+  // Medkit heal fraction for recovery medkits (ItemSound med_medkit, MedKit ancestry,
+  // current MaxHpResource > 0 and HpResourceRate > 0; surgical kits/injector case excluded).
+  // Number, valid range 0-1, default 0.35; 0 = leave medkits alone; invalid falls back to 0.35.
+  // HpResourceRate = fraction * current MaxHpResource * current MedUseTime.
+  // hpResourceRate is total HP per full use cycle, not per second; after dividing by MedUseTime,
+  // average heal per second is about this fraction of current max HP (0.35 = 35% per second).
+  // Large kits such as Grizzly become very fast. Values are read from the current runtime template.
+  // Invalid inputs are skipped with a warning. Since the formula recomputes HpResourceRate,
+  // protect any hand-tuned medkit by adding its ID to excludedItemIds.
+  "medkitHealFractionPerSecond": 0.35,
+
+  // 始终跳过的模板 ID（两类调整都不做）；用于保护手动调过 HpResourceRate 的血包、
+  // 不想改的注射器或手术包。默认 []；字符串数组，每项是 24 位模板 ID；不存在的 ID 会警告但不崩溃。
+  // Template IDs always skipped for both adjustments; protect hand-tuned medkits or specific injectors.
+  // Default []; array of 24-character template ID strings. Unknown IDs warn but never crash.
+  "excludedItemIds": [],
+
+  // 是否在成功完成启动应用后写 DLL 同目录的 report.json（仅报告，绝不写回游戏数据库）。
+  // 默认 true；enabled=false 时不写应用报告；writeReport=false 时也不写，但模板修改仍照常生效。
+  // 报告记录每个受影响/被排除/被跳过的目标物品：id/name/category/status/before/after/reason、
+  // 配置值、警告和汇总。重复应用（如重启服务端）幂等：注射器为 unchanged，血包重算后为 unchanged。
+  // Write report.json next to the DLL after startup apply (never writes the game database).
+  // Default true. enabled=false writes no apply report; writeReport=false also skips it while
+  // template changes still apply. The report records target items and status/before/after/reason,
+  // effective config, warnings and summary. Re-applying is idempotent (unchanged on later passes).
+  "writeReport": true
+}
