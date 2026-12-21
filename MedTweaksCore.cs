@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// SPDX-FileCopyrightText: 2026 白丝小猫娘 <whitesocks_crs@outlook.com>
+// SPDX-FileCopyrightText: 2026 WS-CatGirl（路边一只萝莉控芙芙）
 
 using System.Globalization;
 using System.Text.Encodings.Web;

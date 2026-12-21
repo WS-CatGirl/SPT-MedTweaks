@@ -222,6 +222,6 @@ tests/                    无 SPT 依赖的内存模拟测试
 
 ## 许可
 
-[MIT](LICENSE) © 2026 白丝小猫娘 <whitesocks_crs@outlook.com>
+[MIT](LICENSE) © 2026 WS-CatGirl（路边一只萝莉控芙芙）
 
 English documentation: [README.en.md](README.en.md)

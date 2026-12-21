@@ -222,6 +222,6 @@ Implementation boundaries:
 
 ## License
 
-[MIT](LICENSE) © 2026 白丝小猫娘 <whitesocks_crs@outlook.com>
+[MIT](LICENSE) © 2026 WS-CatGirl (路边一只萝莉控芙芙)
 
 中文文档：[README.md](README.md)
