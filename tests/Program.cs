@@ -13,6 +13,47 @@ internal static class Program
     private const string AfakId = "60098ad7c2240c0fe85c570a";
     private const string SurgicalId = "5e99735686f7744bfc4af32c";
     private const string InjectorCaseId = "619cbf7d23893217ec30b689";
+    private const string VaccineCaseId = "6acc4ab371e6deed2d0e5afa";
+    private const string VaccineCaseParent = "6a96adbd3d3dd4f0d102a724";
+
+    // Read-only snapshot of the local SPT 5.0.0 / Tarkov 1.3.5.1.48982 templates.
+    // These fixtures are test data only; the engine always reads the runtime catalog.
+    private static readonly string[] Spt500StimulatorIds =
+    [
+        "5c10c8fd86f7743d7d706df3",
+        "5ed515f6915ec335206e4152",
+        "66507eabf5ddb0818b085b68",
+        "5ed515c8d380ab312177c0fa",
+        "5c0e534186f7747fa1419867",
+        "5ed515e03a40a50460332579",
+        "5ed5160a87bb8443d10680b5",
+        "544fb3f34bdc2d03748b456a",
+        "5ed51652f6c34d2cc26336a1",
+        "5ed5166ad380ab312177c100",
+        "637b60c3b7afa97bfc3d7001",
+        "5ed515ece452db0eb56fc028",
+        "637b6251104668754b72f8f9",
+        "637b6179104668754b72f8f5",
+        "5c0e530286f7747fa1419862",
+        "5c0e531286f7747fa54205c2",
+        "5c0e531d86f7747fa23f4d42",
+        "5fca13ca637ee0341a484f46",
+        "637b612fb7afa97bfc3d7005",
+        "637b620db7afa97bfc3d7009",
+        "5fca138c2a7b221b2852a5c6",
+        "5c0e533786f7747fa23f4d47",
+    ];
+
+    private static readonly (string Id, string ShortName, int Max, double Rate, double Use, double Target)[] Spt500MedkitRows =
+    [
+        ("60098ad7c2240c0fe85c570a", "AFAK", 400, 60d, 3d, 420d),
+        ("590c678286f77426c9660122", "IFAK", 300, 50d, 3d, 315d),
+        ("544fb45d4bdc2dee738b4568", "Salewa", 400, 85d, 3d, 420d),
+        ("590c657e86f77412b013051d", "Grizzly", 1800, 175d, 5d, 3150d),
+        ("5755356824597772cb798962", "AI-2", 100, 50d, 2d, 70d),
+        ("590c661e86f7741e566b646a", "Automedkit", 220, 70d, 3d, 231d),
+        ("5e99711486f7744bfc4af328", "Sanitar IFAK", 3000, 1d, 2d, 2100d),
+    ];
 
     private static int _passed;
     private static int _failed;
@@ -24,6 +65,7 @@ internal static class Program
             ("shipped config.jsonc parses with comments", TestShippedDefaultConfig),
             ("JSONC comments/trailing commas, config.json fallback and precedence", TestConfigFilesAndJsonc),
             ("defaults: 50 uses, rate=0, formula, surgical guard, report and logs", TestDefaultsAndReport),
+            ("SPT 5.0.0 snapshot: 22 injectors, 7 medkits, surgical/vaccine guards", TestSpt500Snapshot),
             ("custom runtime values, 0.45 formula and idempotence", TestFormulaAndIdempotence),
             ("excluded IDs, missing excluded ID warning and manual medkit rate", TestExcludedIds),
             ("invalid config values fall back with warnings", TestInvalidConfig),
@@ -97,7 +139,7 @@ internal static class Program
                 """{"injectorUses": 3, "medkitHealFractionPerSecond": 0.5}""");
             var catalog = new FakeCatalog();
             var injector = Injector(MorphineId, "Morphine");
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             catalog.Add(injector);
             catalog.Add(afak, MedkitBase);
             var log = new FakeLog();
@@ -106,7 +148,7 @@ internal static class Program
             AssertEqual("config.json", result.Report.ConfigSource, "config.json fallback source");
             AssertEqual(0, result.Report.ConfigWarnings.Count, "config.json fallback warnings");
             AssertEqual(3, injector.MaxHpResource, "config.json fallback injectorUses");
-            AssertClose(0.5d * 850d * 3d, afak.HpResourceRate, "config.json fallback formula");
+            AssertClose(0.5d * 400d * 3d, afak.HpResourceRate, "config.json fallback formula");
             AssertEqual(2, result.Report.Summary.Applied, "config.json fallback applied total");
         });
 
@@ -118,7 +160,7 @@ internal static class Program
                 """{"injectorUses": 7, "medkitHealFractionPerSecond": 0.1}""");
             var catalog = new FakeCatalog();
             var injector = Injector(MorphineId, "Morphine");
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             catalog.Add(injector);
             catalog.Add(afak, MedkitBase);
             var log = new FakeLog();
@@ -128,7 +170,7 @@ internal static class Program
             Assert(result.Report.ConfigWarnings.Any(w => w.Contains("both config.jsonc and config.json exist")),
                 "config.jsonc precedence warning expected");
             AssertEqual(7, injector.MaxHpResource, "config.jsonc precedence injectorUses");
-            AssertClose(0.1d * 850d * 3d, afak.HpResourceRate, "config.jsonc precedence formula");
+            AssertClose(0.1d * 400d * 3d, afak.HpResourceRate, "config.jsonc precedence formula");
             Assert(log.Warnings.Any(w => w.Contains("both config.jsonc and config.json exist")),
                 "precedence warning should be logged");
         });
@@ -143,13 +185,23 @@ internal static class Program
             var injectorB = Injector("111111111111111111111111", "Propital");
             var customizedMax = Injector("222222222222222222222222", "Customized max", 12, 0d);
             var customizedRate = Injector("333333333333333333333333", "Customized rate", 0, 0.2d);
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             var surgical = Medkit(SurgicalId, "Sanitar surgical kit", 3000, 1d, 16d);
             var injectorCase = new FakeTemplate
             {
                 Id = InjectorCaseId,
                 Name = "Injector case full",
                 ShortName = "Injector case",
+                ItemSound = "med_medkit",
+                MedUseTime = null,
+                MaxHpResource = null,
+                HpResourceRate = null
+            };
+            var vaccineCase = new FakeTemplate
+            {
+                Id = VaccineCaseId,
+                Name = "Vaccine case",
+                ShortName = "Vaccine case",
                 ItemSound = "med_medkit",
                 MedUseTime = null,
                 MaxHpResource = null,
@@ -173,6 +225,7 @@ internal static class Program
             catalog.Add(afak, MedkitBase);
             catalog.Add(surgical, SurgicalBase);
             catalog.Add(injectorCase, InjectorCaseParent);
+            catalog.Add(vaccineCase, VaccineCaseParent);
             catalog.Add(generic);
 
             var extrasBefore = SnapshotExtras(catalog);
@@ -185,14 +238,15 @@ internal static class Program
             AssertEqual("defaults", result.Report.ConfigSource, "no config source");
             Assert(result.Report.ConfigWarnings.Any(w => w.Contains("neither config.jsonc nor config.json")),
                 "missing config warning expected");
-            AssertEqual(8, result.Report.Summary.TemplatesScanned, "templates scanned");
+            AssertEqual(9, result.Report.Summary.TemplatesScanned, "templates scanned");
             AssertEqual(1, result.Report.Summary.Warnings, "one missing-config warning");
             AssertEqual(4, result.Report.Summary.Injectors.Matched, "injectors matched");
             AssertEqual(2, result.Report.Summary.Injectors.Applied, "injectors applied");
             AssertEqual(2, result.Report.Summary.Injectors.CustomizedSkipped, "injectors customized-skipped");
             AssertEqual(1, result.Report.Summary.Medkits.Matched, "medkits matched");
             AssertEqual(1, result.Report.Summary.Medkits.Applied, "medkits applied");
-            AssertEqual(2, result.Report.Summary.NonRecoveryMedkitsIgnored, "surgical kit and injector case ignored");
+            AssertEqual(3, result.Report.Summary.NonRecoveryMedkitsIgnored,
+                "surgical kit, injector case and vaccine case ignored");
             AssertEqual(0, result.Report.Summary.Failed, "no failures");
             AssertEqual(0, result.Report.Summary.MissingExcludedIds, "no missing excluded ids");
             AssertEqual(5, result.Report.Items.Count, "report item count");
@@ -205,13 +259,15 @@ internal static class Program
             AssertEqual(0d, customizedMax.HpResourceRate, "customized max rate preserved");
             AssertEqual(0, customizedRate.MaxHpResource, "customized rate max preserved");
             AssertEqual(0.2d, customizedRate.HpResourceRate, "customized rate preserved");
-            AssertClose(892.5d, afak.HpResourceRate, "AFAK default formula");
-            AssertEqual(850, afak.MaxHpResource, "AFAK max preserved");
+            AssertClose(420d, afak.HpResourceRate, "AFAK default formula");
+            AssertEqual(400, afak.MaxHpResource, "AFAK max preserved");
             AssertEqual(3d, afak.MedUseTime, "AFAK use time preserved");
             AssertEqual(1d, surgical.HpResourceRate, "surgical kit rate untouched");
             AssertEqual(3000, surgical.MaxHpResource, "surgical kit max untouched");
             Assert(injectorCase.MaxHpResource is null && injectorCase.HpResourceRate is null,
                 "injector case untouched");
+            Assert(vaccineCase.MaxHpResource is null && vaccineCase.HpResourceRate is null,
+                "vaccine case untouched");
             AssertEqual(100, generic.MaxHpResource, "generic untouched");
             AssertEqual(5d, generic.HpResourceRate, "generic rate untouched");
             AssertExtrasUnchanged(catalog, extrasBefore);
@@ -235,15 +291,15 @@ internal static class Program
             AssertEqual("applied", afakItem.Status, "AFAK status");
             AssertEqual("medkit", afakItem.Category, "AFAK category");
             AssertEqual(60d, afakItem.Before.HpResourceRate, "AFAK before rate");
-            AssertEqual(892.5d, afakItem.After.HpResourceRate, "AFAK after rate");
-            AssertEqual(850, afakItem.After.MaxHpResource, "AFAK after max same");
+            AssertEqual(420d, afakItem.After.HpResourceRate, "AFAK after rate");
+            AssertEqual(400, afakItem.After.MaxHpResource, "AFAK after max same");
             AssertEqual(3d, afakItem.After.MedUseTime, "AFAK after use same");
-            Assert(result.Report.Items.All(i => i.Id != SurgicalId && i.Id != InjectorCaseId),
-                "surgical kit and injector case should not be report items");
+            Assert(result.Report.Items.All(i => i.Id != SurgicalId && i.Id != InjectorCaseId && i.Id != VaccineCaseId),
+                "surgical kit, injector case and vaccine case should not be report items");
 
             Assert(log.Infos.Any(m => m.Contains(MorphineId) && m.Contains("MaxHpResource 0 -> 50") && m.Contains("HpResourceRate 0 -> 0")),
                 "injector before/after should be logged");
-            Assert(log.Infos.Any(m => m.Contains(AfakId) && m.Contains("HpResourceRate 60 -> 892.5")),
+            Assert(log.Infos.Any(m => m.Contains(AfakId) && m.Contains("HpResourceRate 60 -> 420")),
                 "medkit before/after should be logged");
             Assert(log.Infos.Any(m => m.Contains("load order/coexistence") && m.Contains("last writer wins")),
                 "load order/coexistence note should be logged");
@@ -260,7 +316,7 @@ internal static class Program
             AssertEqual(50, root.GetProperty("config").GetProperty("injectorUses").GetInt32(), "JSON report config");
             AssertEqual(1, root.GetProperty("summary").GetProperty("medkits").GetProperty("applied").GetInt32(),
                 "JSON report medkit applied");
-            AssertEqual(2, root.GetProperty("summary").GetProperty("nonRecoveryMedkitsIgnored").GetInt32(),
+            AssertEqual(3, root.GetProperty("summary").GetProperty("nonRecoveryMedkitsIgnored").GetInt32(),
                 "JSON report nonRecoveryMedkitsIgnored");
             var injectorJson = root.GetProperty("items").EnumerateArray()
                 .Single(e => e.GetProperty("id").GetString() == MorphineId);
@@ -273,14 +329,120 @@ internal static class Program
                 "JSON injector after rate");
             var afakJson = root.GetProperty("items").EnumerateArray()
                 .Single(e => e.GetProperty("id").GetString() == AfakId);
-            AssertEqual(892.5d, afakJson.GetProperty("after").GetProperty("hpResourceRate").GetDouble(),
+            AssertEqual(420d, afakJson.GetProperty("after").GetProperty("hpResourceRate").GetDouble(),
                 "JSON AFAK after rate");
             AssertEqual(60d, afakJson.GetProperty("before").GetProperty("hpResourceRate").GetDouble(),
                 "JSON AFAK before rate");
-            AssertEqual(850, afakJson.GetProperty("after").GetProperty("maxHpResource").GetInt32(),
+            AssertEqual(400, afakJson.GetProperty("after").GetProperty("maxHpResource").GetInt32(),
                 "JSON AFAK after max");
             AssertEqual(3d, afakJson.GetProperty("after").GetProperty("medUseTime").GetDouble(),
                 "JSON AFAK after use time");
+        });
+    }
+
+    private static void TestSpt500Snapshot()
+    {
+        WithWorkDir("spt500-snapshot", dir =>
+        {
+            File.WriteAllText(Path.Combine(dir, "config.jsonc"), "{}");
+            var catalog = new FakeCatalog();
+            foreach (var id in Spt500StimulatorIds)
+            {
+                catalog.Add(Injector(id, id));
+            }
+
+            foreach (var row in Spt500MedkitRows)
+            {
+                catalog.Add(Medkit(row.Id, row.ShortName, row.Max, row.Rate, row.Use), MedkitBase);
+            }
+
+            var cms = Medkit("5d02778e86f774203e7dedbe", "CMS", 3, 0d, 16d);
+            var sanitarSurgical = Medkit(SurgicalId, "Sanitar surgical kit", 3000, 1d, 16d);
+            var surv12 = Medkit("5d02797c86f774203f38e30a", "Surv12", 9, 0d, 20d);
+            var injectorCase = new FakeTemplate
+            {
+                Id = InjectorCaseId,
+                Name = "Injector case",
+                ShortName = "Injector case",
+                ItemSound = "med_medkit",
+                MedUseTime = null,
+                MaxHpResource = null,
+                HpResourceRate = null
+            };
+            var vaccineCase = new FakeTemplate
+            {
+                Id = VaccineCaseId,
+                Name = "Vaccine case",
+                ShortName = "Vaccine case",
+                ItemSound = "med_medkit",
+                MedUseTime = null,
+                MaxHpResource = null,
+                HpResourceRate = null
+            };
+
+            catalog.Add(cms, SurgicalBase);
+            catalog.Add(sanitarSurgical, SurgicalBase);
+            catalog.Add(surv12, SurgicalBase);
+            catalog.Add(injectorCase, InjectorCaseParent);
+            catalog.Add(vaccineCase, VaccineCaseParent);
+            var extrasBefore = SnapshotExtras(catalog);
+            var log = new FakeLog();
+            var result = MedTweaksRunner.Run(dir, catalog, log);
+
+            AssertEqual(34, result.Report.Summary.TemplatesScanned, "SPT 5.0.0 snapshot templates");
+            AssertEqual(22, result.Report.Summary.Injectors.Matched, "SPT 5.0.0 injector count");
+            AssertEqual(22, result.Report.Summary.Injectors.Applied, "SPT 5.0.0 injectors applied");
+            AssertEqual(7, result.Report.Summary.Medkits.Matched, "SPT 5.0.0 medkit count");
+            AssertEqual(7, result.Report.Summary.Medkits.Applied, "SPT 5.0.0 medkits applied");
+            AssertEqual(5, result.Report.Summary.NonRecoveryMedkitsIgnored,
+                "SPT 5.0.0 surgical kits, injector case and vaccine case ignored");
+            AssertEqual(29, result.Report.Summary.Applied, "SPT 5.0.0 total applied");
+            AssertEqual(29, result.Report.Summary.ItemsRecorded, "SPT 5.0.0 recorded items");
+            AssertEqual(0, result.Report.Summary.Failed, "SPT 5.0.0 snapshot failures");
+            AssertEqual(0, result.Report.Summary.Warnings, "SPT 5.0.0 snapshot warnings");
+            AssertEqual(0, log.Warnings.Count, "SPT 5.0.0 snapshot warning logs");
+            AssertEqual(0, log.Errors.Count, "SPT 5.0.0 snapshot error logs");
+
+            foreach (var id in Spt500StimulatorIds)
+            {
+                var injector = catalog.Items.OfType<FakeTemplate>().Single(t => t.Id == id);
+                AssertEqual(50, injector.MaxHpResource, "SPT 5.0.0 injector MaxHpResource " + id);
+                AssertEqual(0d, injector.HpResourceRate, "SPT 5.0.0 injector HpResourceRate " + id);
+                AssertEqual("applied", FindItem(result.Report, id).Status, "SPT 5.0.0 injector status " + id);
+            }
+
+            foreach (var row in Spt500MedkitRows)
+            {
+                var medkit = catalog.Items.OfType<FakeTemplate>().Single(t => t.Id == row.Id);
+                AssertEqual(row.Max, medkit.MaxHpResource, "SPT 5.0.0 medkit max preserved " + row.Id);
+                AssertEqual(row.Use, medkit.MedUseTime, "SPT 5.0.0 medkit use time preserved " + row.Id);
+                AssertClose(row.Target, medkit.HpResourceRate, "SPT 5.0.0 medkit formula " + row.Id);
+                var item = FindItem(result.Report, row.Id);
+                AssertEqual("applied", item.Status, "SPT 5.0.0 medkit status " + row.Id);
+                AssertEqual(row.Max, item.Before.MaxHpResource, "SPT 5.0.0 medkit before max " + row.Id);
+                AssertEqual(row.Max, item.After.MaxHpResource, "SPT 5.0.0 medkit after max " + row.Id);
+                AssertEqual(row.Use, item.After.MedUseTime, "SPT 5.0.0 medkit after use " + row.Id);
+                AssertClose(row.Rate, item.Before.HpResourceRate, "SPT 5.0.0 medkit before rate " + row.Id);
+                AssertClose(row.Target, item.After.HpResourceRate, "SPT 5.0.0 medkit after rate " + row.Id);
+            }
+
+            AssertEqual(0d, cms.HpResourceRate, "SPT 5.0.0 CMS untouched");
+            AssertEqual(3, cms.MaxHpResource, "SPT 5.0.0 CMS max untouched");
+            AssertEqual(1d, sanitarSurgical.HpResourceRate, "SPT 5.0.0 Sanitar surgical rate untouched");
+            AssertEqual(3000, sanitarSurgical.MaxHpResource, "SPT 5.0.0 Sanitar surgical max untouched");
+            AssertEqual(0d, surv12.HpResourceRate, "SPT 5.0.0 Surv12 untouched");
+            AssertEqual(9, surv12.MaxHpResource, "SPT 5.0.0 Surv12 max untouched");
+            Assert(injectorCase.MaxHpResource is null && injectorCase.HpResourceRate is null,
+                "SPT 5.0.0 injector case untouched");
+            Assert(vaccineCase.MaxHpResource is null && vaccineCase.HpResourceRate is null,
+                "SPT 5.0.0 vaccine case untouched");
+            Assert(result.Report.Items.All(i => i.Id != SurgicalId
+                                                && i.Id != InjectorCaseId
+                                                && i.Id != VaccineCaseId
+                                                && i.Id != "5d02778e86f774203e7dedbe"
+                                                && i.Id != "5d02797c86f774203f38e30a"),
+                "SPT 5.0.0 non-recovery med_medkit templates must not be report items");
+            AssertExtrasUnchanged(catalog, extrasBefore);
         });
     }
 
@@ -348,7 +510,7 @@ internal static class Program
             var catalog = new FakeCatalog();
             var excludedInjector = Injector(MorphineId, "Morphine");
             var normalInjector = Injector("666666666666666666666666", "Propital");
-            var excludedMedkit = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var excludedMedkit = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             var manualMedkit = Medkit("777777777777777777777777", "Manual-rate kit", 1000, 20d, 3d);
             catalog.Add(excludedInjector);
             catalog.Add(normalInjector);
@@ -361,7 +523,7 @@ internal static class Program
             AssertEqual(0, excludedInjector.MaxHpResource, "excluded injector max unchanged");
             AssertEqual(0d, excludedInjector.HpResourceRate, "excluded injector rate unchanged");
             AssertEqual(60d, excludedMedkit.HpResourceRate, "excluded medkit rate unchanged");
-            AssertEqual(850, excludedMedkit.MaxHpResource, "excluded medkit max unchanged");
+            AssertEqual(400, excludedMedkit.MaxHpResource, "excluded medkit max unchanged");
             AssertEqual(50, normalInjector.MaxHpResource, "non-excluded injector applied");
             AssertClose(0.35d * 1000d * 3d, manualMedkit.HpResourceRate,
                 "non-excluded manual-rate medkit should be recomputed by formula");
@@ -463,7 +625,7 @@ internal static class Program
                 """{"injectorUses": 1000, "medkitHealFractionPerSecond": -1, "excludedItemIds": "bad"}""");
             var catalog = new FakeCatalog();
             var injector = Injector(MorphineId, "Morphine");
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             catalog.Add(injector);
             catalog.Add(afak, MedkitBase);
             var log = new FakeLog();
@@ -471,7 +633,7 @@ internal static class Program
 
             AssertEqual(50, injector.MaxHpResource, "E2E invalid config injector fallback 50");
             AssertEqual(0d, injector.HpResourceRate, "E2E invalid config injector rate");
-            AssertClose(892.5d, afak.HpResourceRate, "E2E invalid config medkit fallback 0.35");
+            AssertClose(420d, afak.HpResourceRate, "E2E invalid config medkit fallback 0.35");
             AssertEqual(50, result.Report.Config.InjectorUses, "report fallback injectorUses");
             AssertEqual(0.35d, result.Report.Config.MedkitHealFractionPerSecond, "report fallback fraction");
             AssertEqual(0, result.Report.Config.ExcludedItemIds.Count, "report fallback excluded");
@@ -569,7 +731,7 @@ internal static class Program
                 """{"injectorUses": 0, "medkitHealFractionPerSecond": 0}""");
             var catalog = new FakeCatalog();
             var injector = Injector(MorphineId, "Morphine");
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             catalog.Add(injector);
             catalog.Add(afak, MedkitBase);
             var extrasBefore = SnapshotExtras(catalog);
@@ -619,7 +781,7 @@ internal static class Program
             File.WriteAllText(Path.Combine(dir, "config.jsonc"), """{"enabled": false}""");
             var catalog = new FakeCatalog();
             var injector = Injector(MorphineId, "Morphine");
-            var afak = Medkit(AfakId, "AFAK", 850, 60d, 3d);
+            var afak = Medkit(AfakId, "AFAK", 400, 60d, 3d);
             catalog.Add(injector);
             catalog.Add(afak, MedkitBase);
             var extrasBefore = SnapshotExtras(catalog);
@@ -629,7 +791,7 @@ internal static class Program
             AssertEqual(0, injector.MaxHpResource, "enabled=false injector untouched");
             AssertEqual(0d, injector.HpResourceRate, "enabled=false injector rate untouched");
             AssertEqual(60d, afak.HpResourceRate, "enabled=false medkit untouched");
-            AssertEqual(850, afak.MaxHpResource, "enabled=false medkit max untouched");
+            AssertEqual(400, afak.MaxHpResource, "enabled=false medkit max untouched");
             AssertExtrasUnchanged(catalog, extrasBefore);
             AssertEqual(false, result.ReportWritten, "enabled=false reportWritten false");
             Assert(!File.Exists(Path.Combine(dir, "report.json")), "enabled=false no report file");

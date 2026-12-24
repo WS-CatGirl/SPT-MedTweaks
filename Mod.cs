@@ -11,8 +11,8 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 namespace MedTweaks;
 
 /// <summary>
-/// SPT 4.1.6 does not read package.json for metadata: ModLoader instantiates the single
-/// IModMetadata implementation in the assembly and validates ModGuid/Name/Author/License.
+/// SPT 5.0.0 validates metadata from the single IModMetadata implementation in the assembly:
+/// ModLoader checks ModGuid/Name/Author/License, and ModValidator checks SptVersion.
 /// </summary>
 public sealed class MedTweaksMetadata : IModMetadata
 {
@@ -20,8 +20,8 @@ public sealed class MedTweaksMetadata : IModMetadata
     public string Name { get; init; } = "Med Tweaks";
     public string Author { get; init; } = "WS-CatGirl（路边一只萝莉控芙芙）<whitesocks_crs@outlook.com>";
     public List<string> Contributors { get; init; } = [];
-    public SemanticVersioning.Version Version { get; init; } = SemanticVersioning.Version.Parse("0.1.0");
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public SemanticVersioning.Version Version { get; init; } = SemanticVersioning.Version.Parse("0.2.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; } = [];
     public Dictionary<string, SemanticVersioning.Range> ModDependencies { get; init; } = [];
