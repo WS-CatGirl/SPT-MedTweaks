@@ -1,4 +1,4 @@
-// Med Tweaks 配置 / Configuration — SPT 4.1.6 / EFT 0.16.9.5
+// Med Tweaks 配置 / Configuration — SPT 5.0.0 / Tarkov 1.3.5.1.48982
 // 启动时读取一次（PostLoad）；修改后请重启服务端并重新开局，让客户端重新拿到模板。
 // Read once at startup (PostLoad). Restart the server and start a new raid after editing.
 // 本文件支持 //、/* */ 注释与尾逗号；优先读 config.jsonc，不存在时回退 config.json。

@@ -135,7 +135,7 @@ internal sealed class RunResult
 /// </summary>
 internal static class MedTweaksRunner
 {
-    internal const string Version = "0.1.0";
+    internal const string Version = "0.2.0";
     internal const string InjectorSound = "med_stimulator";
     internal const string MedkitSound = "med_medkit";
     internal const string MedkitBaseId = "5448f39d4bdc2d0a728b4568";
